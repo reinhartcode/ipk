@@ -4,6 +4,7 @@ import {
   cumulativeGpa,
   DEFAULT_SCALE as S,
   formatGpa,
+  moveItem,
   resolveGrade,
   semesterGpa,
   validateScale,
@@ -62,6 +63,14 @@ test("resolves letters and score boundaries", () => {
   ];
   for (const [input, want] of cases)
     assert.equal(resolveGrade(input, S)?.letter, want, input);
+});
+
+test("moves an item and stops at the edges", () => {
+  const items = ["a", "b", "c"];
+  assert.deepEqual(moveItem(items, 1, -1), ["b", "a", "c"]);
+  assert.deepEqual(moveItem(items, 1, 1), ["a", "c", "b"]);
+  assert.deepEqual(moveItem(items, 0, -1), items);
+  assert.deepEqual(moveItem(items, 2, 1), items);
 });
 
 test("validates a custom scale", () => {

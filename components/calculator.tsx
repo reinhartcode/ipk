@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { DownloadButton } from "@/components/download-button";
 import { SemesterTable } from "@/components/semester-table";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,11 +11,13 @@ import {
   semesterGpa,
   type Semester,
 } from "@/lib/gpa";
+import { filledSemesters } from "@/lib/pdf";
 import { newSemester, setSemesters, useScale, useSemesters } from "@/lib/store";
 
 export function Calculator() {
   const semesters = useSemesters();
   const scale = useScale();
+  const filled = filledSemesters(semesters);
   const total = cumulativeGpa(semesters, scale);
 
   const update = (next: Semester) =>
@@ -23,23 +26,23 @@ export function Calculator() {
     setSemesters((all) => all.filter((s) => s.id !== id));
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[1fr_17rem] lg:gap-10">
+    <div className="grid items-start gap-6 xl:grid-cols-[1fr_17rem] xl:gap-10">
       <aside
         aria-label="Hasil perhitungan"
-        className="sticky top-0 z-10 -mx-4 bg-panel px-4 py-3 text-panel-foreground sm:mx-0 sm:rounded-lg sm:px-6 lg:order-last lg:top-6 lg:py-6"
+        className="sticky top-0 z-10 -mx-4 bg-panel px-4 py-3 text-panel-foreground sm:mx-0 sm:rounded-lg sm:px-6 xl:order-last xl:top-6 xl:py-6"
       >
-        <div className="flex items-center justify-between gap-4 lg:block">
-          <h2 className="text-sm lg:text-base">
+        <div className="flex items-center justify-between gap-4 xl:block">
+          <h2 className="text-sm xl:text-base">
             IP Kumulatif
-            <span className="block opacity-80 lg:hidden">
+            <span className="block opacity-80 xl:hidden">
               {formatNumber(total.points)} / {formatNumber(total.sks)} SKS
             </span>
           </h2>
-          <output className="block text-4xl font-semibold tracking-tight tabular-nums lg:mt-1 lg:text-7xl">
+          <output className="block text-4xl font-semibold tracking-tight tabular-nums xl:mt-1 xl:text-7xl">
             {formatGpa(total.gpa)}
           </output>
         </div>
-        <div className="hidden lg:block">
+        <div className="hidden xl:block">
           <p className="mt-3 text-sm tabular-nums opacity-80">
             {formatNumber(total.points)} / {formatNumber(total.sks)} SKS
           </p>
@@ -63,16 +66,28 @@ export function Calculator() {
             number={i + 1}
             semester={s}
             scale={scale}
+            filled={filled.find((f) => f.id === s.id)}
             onChange={update}
             onRemove={() => remove(s.id)}
           />
         ))}
-        <Button
-          size="lg"
-          onClick={() => setSemesters((all) => [...all, newSemester()])}
-        >
-          <Plus /> Tambah semester
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            size="lg"
+            onClick={() => setSemesters((all) => [...all, newSemester()])}
+          >
+            <Plus /> Tambah semester
+          </Button>
+          <DownloadButton
+            size="lg"
+            variant="outline"
+            semesters={filled}
+            scale={scale}
+            withTotal
+          >
+            Unduh semua semester
+          </DownloadButton>
+        </div>
         <p className="max-w-prose text-sm text-muted-foreground">
           Mata kuliah tanpa nilai belum dihitung. Jika Anda mengulang mata
           kuliah, tulis nama yang sama dan IPK memakai nilai terbaiknya. Data

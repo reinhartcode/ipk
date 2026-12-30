@@ -5,6 +5,7 @@ A GPA calculator for Universitas Diponegoro students. It computes the semester G
 - Enter a numeric score or pick a letter grade for each course.
 - Courses without a grade are left out of the calculation.
 - A retaken course (same name) counts once, with its best grade.
+- Reorder courses, and download one semester or all of them as a PDF.
 - The grading scale can be edited at `/pengaturan` if the policy changes.
 - Light and dark mode. Data is stored only in the browser (`localStorage`).
 

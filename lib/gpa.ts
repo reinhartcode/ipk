@@ -19,6 +19,18 @@ export function parseNumber(text: string): number {
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
 
+/** Apakah isian nilai berupa angka, bukan nilai huruf. */
+export const isScore = (input: string) => /^[\d.,]/.test(input);
+
+/** Tukar posisi dua item bersebelahan; di ujung daftar tidak berubah. */
+export function moveItem<T>(items: T[], index: number, step: -1 | 1): T[] {
+  const target = index + step;
+  if (target < 0 || target >= items.length) return items;
+  const next = [...items];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
 /** Menerima nilai huruf ("ab") atau angka ("82,5"); null bila tidak dikenali. */
 export function resolveGrade(input: string, scale: Grade[]): Grade | null {
   const text = input.trim().toUpperCase();

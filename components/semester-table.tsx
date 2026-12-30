@@ -1,6 +1,7 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import type { MouseEvent } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,6 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -27,18 +29,23 @@ import {
 import {
   formatGpa,
   formatNumber,
+  isScore,
+  moveItem,
   resolveGrade,
   semesterGpa,
   type Course,
   type Grade,
   type Semester,
 } from "@/lib/gpa";
+import type { NumberedSemester } from "@/lib/pdf";
 import { newCourse } from "@/lib/store";
 
 type Props = {
   number: number;
   semester: Semester;
   scale: Grade[];
+  /** Baris yang sudah diisi; kosong bila belum ada yang bisa diunduh. */
+  filled?: NumberedSemester;
   onChange: (semester: Semester) => void;
   onRemove: () => void;
 };
@@ -47,6 +54,7 @@ export function SemesterTable({
   number,
   semester,
   scale,
+  filled,
   onChange,
   onRemove,
 }: Props) {
@@ -91,17 +99,17 @@ export function SemesterTable({
       </div>
 
       <Table>
-        <TableHeader className="max-sm:sr-only">
+        <TableHeader className="max-md:sr-only">
           <TableRow className="bg-panel hover:bg-panel [&_th]:text-panel-foreground">
             <TableHead className="w-8">No</TableHead>
             <TableHead>Mata kuliah</TableHead>
             <TableHead className="w-18">SKS</TableHead>
             <TableHead className="w-22">Nilai angka</TableHead>
             <TableHead className="w-24">Nilai huruf</TableHead>
-            <TableHead className="w-16 text-right">Bobot</TableHead>
-            <TableHead className="w-24 text-right">SKS × Bobot</TableHead>
-            <TableHead className="w-10">
-              <span className="sr-only">Hapus</span>
+            <TableHead className="w-16 text-right max-lg:hidden">Bobot</TableHead>
+            <TableHead className="w-24 text-right max-lg:hidden">SKS × Bobot</TableHead>
+            <TableHead className="w-28">
+              <span className="sr-only">Urutan dan hapus</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -112,6 +120,8 @@ export function SemesterTable({
               number={i + 1}
               course={course}
               scale={scale}
+              isLast={i === courses.length - 1}
+              onMove={(step) => setCourses(moveItem(courses, i, step))}
               onChange={(next) =>
                 setCourses(courses.map((c) => (c.id === next.id ? next : c)))
               }
@@ -141,20 +151,28 @@ export function SemesterTable({
         </TableFooter>
       </Table>
 
-      <Button
-        variant="outline"
-        className="mt-3"
-        onClick={() => setCourses([...courses, newCourse()])}
-      >
-        <Plus /> Tambah mata kuliah
-      </Button>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          variant="outline"
+          onClick={() => setCourses([...courses, newCourse()])}
+        >
+          <Plus /> Tambah mata kuliah
+        </Button>
+        <DownloadButton
+          variant="ghost"
+          semesters={filled ? [filled] : []}
+          scale={scale}
+        >
+          Unduh {title}
+        </DownloadButton>
+      </div>
     </section>
   );
 }
 
 /** Judul kolom disembunyikan di layar kecil; input sudah punya aria-label. */
 const MobileLabel = ({ children }: { children: string }) => (
-  <span aria-hidden className="mb-1 block text-xs text-muted-foreground sm:hidden">
+  <span aria-hidden className="mb-1 block text-xs text-muted-foreground md:hidden">
     {children}
   </span>
 );
@@ -163,28 +181,39 @@ function CourseRow({
   number,
   course,
   scale,
+  isLast,
+  onMove,
   onChange,
   onRemove,
 }: {
   number: number;
   course: Course;
   scale: Grade[];
+  isLast: boolean;
+  onMove: (step: -1 | 1) => void;
   onChange: (course: Course) => void;
   onRemove: () => void;
 }) {
   const grade = resolveGrade(course.grade, scale);
   // `grade` menyimpan apa yang diisi pengguna: nilai angka atau nilai huruf.
-  const isScore = /^[\d.,]/.test(course.grade);
+  const hasScore = isScore(course.grade);
   const invalid = course.grade !== "" && !grade;
   const label = course.name.trim() || `mata kuliah ${number}`;
   const errorId = `${course.id}-error`;
 
+  const move = (step: -1 | 1) => (e: MouseEvent<HTMLElement>) => {
+    const button = e.currentTarget;
+    onMove(step);
+    // Fokus lepas saat barisnya dipindah; kembalikan agar bisa ditekan lagi.
+    requestAnimationFrame(() => button.focus());
+  };
+
   return (
-    <TableRow className="max-sm:grid max-sm:grid-cols-[1fr_1fr_1.3fr_auto] max-sm:py-2">
-      <TableCell className="text-muted-foreground tabular-nums max-sm:hidden">
+    <TableRow className="max-md:grid max-md:grid-cols-[1fr_1fr_1.3fr] max-md:py-2">
+      <TableCell className="text-muted-foreground tabular-nums max-md:-order-1 max-md:self-center max-md:py-0">
         {number}
       </TableCell>
-      <TableCell className="whitespace-normal max-sm:col-span-full">
+      <TableCell className="whitespace-normal max-md:col-span-full">
         <Input
           value={course.name}
           placeholder="Nama mata kuliah"
@@ -193,7 +222,7 @@ function CourseRow({
         />
         {invalid && (
           <p id={errorId} className="mt-1 text-sm text-destructive">
-            {isScore
+            {hasScore
               ? "Isi nilai angka dari 0 sampai 100."
               : `Nilai ${course.grade} tidak ada di indeks nilai. Pilih ulang.`}
           </p>
@@ -218,10 +247,10 @@ function CourseRow({
         <MobileLabel>Nilai angka</MobileLabel>
         <Input
           inputMode="decimal"
-          value={isScore ? course.grade : ""}
+          value={hasScore ? course.grade : ""}
           placeholder="0–100"
           aria-label={`Nilai angka ${label}`}
-          aria-invalid={invalid && isScore}
+          aria-invalid={invalid && hasScore}
           aria-describedby={invalid ? errorId : undefined}
           onChange={(e) =>
             onChange({
@@ -237,7 +266,7 @@ function CourseRow({
           className="w-full"
           value={grade?.letter ?? ""}
           aria-label={`Nilai huruf ${label}`}
-          aria-invalid={invalid && !isScore}
+          aria-invalid={invalid && !hasScore}
           aria-describedby={invalid ? errorId : undefined}
           onChange={(e) => onChange({ ...course, grade: e.target.value })}
         >
@@ -249,13 +278,31 @@ function CourseRow({
           ))}
         </NativeSelect>
       </TableCell>
-      <TableCell className="text-right tabular-nums max-sm:hidden">
+      <TableCell className="text-right tabular-nums max-lg:hidden">
         {grade && formatNumber(grade.weight)}
       </TableCell>
-      <TableCell className="text-right tabular-nums max-sm:hidden">
+      <TableCell className="text-right tabular-nums max-lg:hidden">
         {grade && formatNumber(grade.weight * course.sks)}
       </TableCell>
-      <TableCell className="max-sm:self-end">
+      <TableCell className="text-right max-md:-order-1 max-md:col-span-2 max-md:py-0">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Naikkan ${label}`}
+          disabled={number === 1}
+          onClick={move(-1)}
+        >
+          <ArrowUp />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`Turunkan ${label}`}
+          disabled={isLast}
+          onClick={move(1)}
+        >
+          <ArrowDown />
+        </Button>
         <Button
           variant="ghost"
           size="icon"
