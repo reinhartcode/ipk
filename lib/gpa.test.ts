@@ -5,11 +5,13 @@ import {
   DEFAULT_SCALE as S,
   formatGpa,
   moveItem,
+  planTarget,
   resolveGrade,
   semesterGpa,
   validateScale,
   type Semester,
 } from "./gpa.ts";
+import { parseBackup, serializeBackup } from "./store.ts";
 
 const semester = (id: string, rows: [string, number, string][]): Semester => ({
   id,
@@ -80,4 +82,43 @@ test("validates a custom scale", () => {
   assert.ok(validateScale([...S, S[0]]));
   assert.ok(validateScale(S.map((g) => ({ ...g, weight: 2 }))));
   assert.ok(validateScale(S.map((g) => ({ ...g, min: NaN }))));
+});
+
+test("plans the average needed for a target GPA", () => {
+  const next = semester("3", [["c1", 20, ""], ["c2", 1, ""], ["", 2, ""]]);
+  const need = (target: number) => planTarget([s1, s2, next], S, target)!;
+  assert.equal(need(3.6).sks, 21);
+  assert.equal(formatGpa(need(3.6).needed!), "3,69");
+  assert.equal(formatGpa(need(3.7).needed!), "3,98");
+  assert.equal(need(1).needed, 0);
+  // Maksimum 3,7083 tampil sebagai 3,71, jadi 3,71 masih tercapai.
+  assert.equal(formatGpa(need(3.7).max), "3,71");
+  assert.equal(need(3.71).needed, 4);
+  assert.equal(need(3.72).needed, null);
+  assert.equal(planTarget([s1, s2], S, 3.6), null);
+});
+
+test("a retake in progress replaces the old grade in the plan", () => {
+  const plan = planTarget(
+    [
+      semester("1", [["Fisika", 2, "D"], ["Kimia", 2, "A"]]),
+      semester("2", [["fisika", 2, ""]]),
+    ],
+    S,
+    3.5,
+  );
+  assert.deepEqual(plan, { sks: 2, needed: 3, max: 4 });
+});
+
+test("backup round-trips and rejects damaged files", () => {
+  const backup = { semesters: [s1, s3], scale: S };
+  const text = serializeBackup(backup);
+  assert.deepEqual(parseBackup(text), backup);
+  for (const bad of [
+    "", "null", "[]", "{}", text.slice(0, -5),
+    text.replace("ipk-undip", "lain"),
+    text.replace('"sks": 1', '"sks": "1"'),
+    serializeBackup({ ...backup, scale: [] }),
+  ])
+    assert.equal(parseBackup(bad), null);
 });

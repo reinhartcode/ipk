@@ -1,8 +1,10 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { DownloadButton } from "@/components/download-button";
 import { SemesterTable } from "@/components/semester-table";
+import { TargetPlanner } from "@/components/target-planner";
 import { Button } from "@/components/ui/button";
 import {
   cumulativeGpa,
@@ -88,10 +90,18 @@ export function Calculator() {
             Unduh semua semester
           </DownloadButton>
         </div>
+        <TargetPlanner semesters={semesters} scale={scale} />
         <p className="max-w-prose text-sm text-muted-foreground">
           Mata kuliah tanpa nilai belum dihitung. Jika Anda mengulang mata
           kuliah, tulis nama yang sama dan IPK memakai nilai terbaiknya. Data
-          hanya tersimpan di browser ini.
+          hanya tersimpan di browser ini, jadi{" "}
+          <Link
+            href="/pengaturan#cadangan"
+            className="text-foreground underline underline-offset-4"
+          >
+            simpan cadangannya
+          </Link>
+          .
         </p>
       </div>
     </div>

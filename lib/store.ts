@@ -5,7 +5,7 @@ import {
   type Course,
   type Grade,
   type Semester,
-} from "./gpa";
+} from "./gpa.ts";
 
 export const newId = () => Math.random().toString(36).slice(2);
 
@@ -103,20 +103,47 @@ const isGrade = (v: unknown) =>
   typeof v.min === "number" &&
   typeof v.weight === "number";
 
+const isSemesters = (v: unknown): v is Semester[] =>
+  Array.isArray(v) && v.every(isSemester);
+
+const isScale = (v: unknown): v is Grade[] =>
+  Array.isArray(v) && v.every(isGrade) && validateScale(v as Grade[]) === null;
+
 const semesterStore = createStore<Semester[]>(
   "ipk:semesters",
   [newSemester("semester-1")],
-  (v) => Array.isArray(v) && v.every(isSemester),
+  isSemesters,
 );
 
-const scaleStore = createStore<Grade[]>(
-  "ipk:scale",
-  DEFAULT_SCALE,
-  (v) =>
-    Array.isArray(v) && v.every(isGrade) && validateScale(v as Grade[]) === null,
+const scaleStore = createStore<Grade[]>("ipk:scale", DEFAULT_SCALE, isScale);
+
+const targetStore = createStore<string>(
+  "ipk:target",
+  "",
+  (v) => typeof v === "string",
 );
 
 export const setSemesters = semesterStore.set;
 export const setScale = scaleStore.set;
+export const setTarget = targetStore.set;
 export const useSemesters = () => useStore(semesterStore);
 export const useScale = () => useStore(scaleStore);
+export const useTarget = () => useStore(targetStore);
+
+export type Backup = { semesters: Semester[]; scale: Grade[] };
+
+export const serializeBackup = (backup: Backup) =>
+  JSON.stringify({ app: "ipk-undip", version: 1, ...backup }, null, 2);
+
+/** Null bila teks bukan file cadangan yang utuh. */
+export function parseBackup(text: string): Backup | null {
+  try {
+    const data: unknown = JSON.parse(text);
+    if (!isObject(data) || data.app !== "ipk-undip" || data.version !== 1)
+      return null;
+    const { semesters, scale } = data;
+    return isSemesters(semesters) && isScale(scale) ? { semesters, scale } : null;
+  } catch {
+    return null;
+  }
+}

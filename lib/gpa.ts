@@ -64,15 +64,61 @@ function graded(courses: Course[], scale: Grade[]) {
 export const semesterGpa = (courses: Course[], scale: Grade[]) =>
   summarize(graded(courses, scale));
 
+const nameKey = (name: string) =>
+  name.trim().toLowerCase().replace(/\s+/g, " ");
+
 /** Mata kuliah yang diulang (nama sama) hanya dihitung sekali, nilai terbaik. */
-export function cumulativeGpa(semesters: Semester[], scale: Grade[]): Summary {
+function bestCourses(semesters: Semester[], scale: Grade[]) {
   const best = new Map<string, { sks: number; weight: number }>();
   graded(semesters.flatMap((s) => s.courses), scale).forEach((c, i) => {
-    const key = c.name.trim().toLowerCase().replace(/\s+/g, " ") || `#${i}`;
+    const key = nameKey(c.name) || `#${i}`;
     const previous = best.get(key);
     if (!previous || c.weight > previous.weight) best.set(key, c);
   });
-  return summarize([...best.values()]);
+  return best;
+}
+
+export const cumulativeGpa = (semesters: Semester[], scale: Grade[]) =>
+  summarize([...bestCourses(semesters, scale).values()]);
+
+export type TargetPlan = {
+  /** SKS mata kuliah bernama yang belum dinilai. */
+  sks: number;
+  /** Rata-rata bobot minimal di SKS itu; null bila target tidak tercapai. */
+  needed: number | null;
+  /** IPK tertinggi yang masih mungkin. */
+  max: number;
+};
+
+/** Null bila tidak ada mata kuliah yang menunggu nilai. */
+export function planTarget(
+  semesters: Semester[],
+  scale: Grade[],
+  target: number,
+): TargetPlan | null {
+  const best = bestCourses(semesters, scale);
+  const pending = new Map<string, number>();
+  for (const c of semesters.flatMap((s) => s.courses)) {
+    const key = nameKey(c.name);
+    if (key && c.sks > 0 && !resolveGrade(c.grade, scale))
+      pending.set(key, c.sks);
+  }
+  if (!pending.size) return null;
+  // Mata kuliah yang sedang diulang: nilai lamanya dianggap akan tergantikan.
+  for (const key of pending.keys()) best.delete(key);
+
+  const { sks: doneSks, points } = summarize([...best.values()]);
+  const sks = [...pending.values()].reduce((n, v) => n + v, 0);
+  const top = Math.max(...scale.map((g) => g.weight));
+  const max = (points + top * sks) / (doneSks + sks);
+  const needed = (target * (doneSks + sks) - points) / sks;
+  // Dibandingkan setelah dibulatkan, karena IPK dibaca dengan dua desimal.
+  const reachable = Math.round((max + Number.EPSILON) * 100) / 100 >= target;
+  return {
+    sks,
+    max,
+    needed: reachable ? Math.min(Math.max(needed, 0), top) : null,
+  };
 }
 
 /** Pembulatan setengah ke atas, 3,625 menjadi 3,63 seperti di SIAP. */
