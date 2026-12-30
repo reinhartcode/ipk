@@ -24,8 +24,6 @@ export function Calculator() {
 
   const update = (next: Semester) =>
     setSemesters((all) => all.map((s) => (s.id === next.id ? next : s)));
-  const remove = (id: string) =>
-    setSemesters((all) => all.filter((s) => s.id !== id));
 
   return (
     <div className="grid items-start gap-6 xl:grid-cols-[1fr_17rem] xl:gap-10">
@@ -70,7 +68,6 @@ export function Calculator() {
             scale={scale}
             filled={filled.find((f) => f.id === s.id)}
             onChange={update}
-            onRemove={() => remove(s.id)}
           />
         ))}
         <div className="flex flex-wrap items-center gap-3">

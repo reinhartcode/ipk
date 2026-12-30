@@ -2,17 +2,7 @@
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { MouseEvent } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDelete, toastUndo } from "@/components/confirm-delete";
 import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +28,7 @@ import {
   type Semester,
 } from "@/lib/gpa";
 import type { NumberedSemester } from "@/lib/pdf";
-import { newCourse } from "@/lib/store";
+import { newCourse, removeCourse, removeSemester } from "@/lib/store";
 
 type Props = {
   number: number;
@@ -47,7 +37,6 @@ type Props = {
   /** Baris yang sudah diisi; kosong bila belum ada yang bisa diunduh. */
   filled?: NumberedSemester;
   onChange: (semester: Semester) => void;
-  onRemove: () => void;
 };
 
 export function SemesterTable({
@@ -56,7 +45,6 @@ export function SemesterTable({
   scale,
   filled,
   onChange,
-  onRemove,
 }: Props) {
   const { courses } = semester;
   const result = semesterGpa(courses, scale);
@@ -72,30 +60,19 @@ export function SemesterTable({
             Jumlah SKS {formatNumber(courses.reduce((n, c) => n + c.sks, 0))}
           </p>
         </div>
-        <AlertDialog>
-          <AlertDialogTrigger
-            render={
-              <Button variant="ghost" size="sm" aria-label={`Hapus ${title}`} />
-            }
-          >
-            <Trash2 /> Hapus
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Hapus {title}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                {courses.length} mata kuliah di semester ini ikut terhapus dan
-                tidak bisa dikembalikan.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Batal</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={onRemove}>
-                Hapus semester
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmDelete
+          trigger={
+            <Button variant="ghost" size="sm" aria-label={`Hapus ${title}`}>
+              <Trash2 /> Hapus
+            </Button>
+          }
+          title={`Hapus ${title}?`}
+          description={`${courses.length} mata kuliah di semester ini ikut terhapus.`}
+          action="Hapus semester"
+          onConfirm={() =>
+            toastUndo(`${title} dihapus.`, removeSemester(semester.id))
+          }
+        />
       </div>
 
       <Table>
@@ -126,7 +103,10 @@ export function SemesterTable({
                 setCourses(courses.map((c) => (c.id === next.id ? next : c)))
               }
               onRemove={() =>
-                setCourses(courses.filter((c) => c.id !== course.id))
+                toastUndo(
+                  `${course.name.trim() || `Mata kuliah ${i + 1}`} dihapus.`,
+                  removeCourse(semester.id, course.id),
+                )
               }
             />
           ))}
@@ -199,6 +179,8 @@ function CourseRow({
   const hasScore = isScore(course.grade);
   const invalid = course.grade !== "" && !grade;
   const label = course.name.trim() || `mata kuliah ${number}`;
+  // Baris kosong tidak perlu dikonfirmasi karena tidak ada isian yang hilang.
+  const isBlank = !course.name.trim() && !course.grade;
   const errorId = `${course.id}-error`;
 
   const move = (step: -1 | 1) => (e: MouseEvent<HTMLElement>) => {
@@ -303,14 +285,28 @@ function CourseRow({
         >
           <ArrowDown />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Hapus ${label}`}
-          onClick={onRemove}
-        >
-          <Trash2 />
-        </Button>
+        {isBlank ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Hapus ${label}`}
+            onClick={onRemove}
+          >
+            <Trash2 />
+          </Button>
+        ) : (
+          <ConfirmDelete
+            trigger={
+              <Button variant="ghost" size="icon" aria-label={`Hapus ${label}`}>
+                <Trash2 />
+              </Button>
+            }
+            title={`Hapus ${label}?`}
+            description="SKS dan nilainya ikut terhapus dari perhitungan IPK."
+            action="Hapus mata kuliah"
+            onConfirm={onRemove}
+          />
+        )}
       </TableCell>
     </TableRow>
   );

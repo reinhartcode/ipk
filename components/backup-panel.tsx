@@ -2,6 +2,7 @@
 
 import { Download, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,6 +63,8 @@ export function BackupPanel() {
 
   const restore = () => {
     if (!backup) return;
+    // Tombol Urungkan yang masih tampil merujuk ke data lama.
+    toast.dismiss();
     setSemesters(backup.semesters);
     setScale(backup.scale);
     setOpen(false);

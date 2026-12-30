@@ -11,7 +11,13 @@ import {
   validateScale,
   type Semester,
 } from "./gpa.ts";
-import { parseBackup, serializeBackup } from "./store.ts";
+import {
+  parseBackup,
+  removeCourse,
+  removeSemester,
+  serializeBackup,
+  setSemesters,
+} from "./store.ts";
 
 const semester = (id: string, rows: [string, number, string][]): Semester => ({
   id,
@@ -121,4 +127,24 @@ test("backup round-trips and rejects damaged files", () => {
     serializeBackup({ ...backup, scale: [] }),
   ])
     assert.equal(parseBackup(bad), null);
+});
+
+test("undo restores the deleted item and keeps later edits", () => {
+  let now: Semester[] = [];
+  const read = () => {
+    setSemesters((all) => (now = all));
+    return now;
+  };
+  setSemesters([s1, s2, s3]);
+
+  const undoCourse = removeCourse("2", "2-1");
+  assert.equal(read()[1].courses.length, 9);
+  setSemesters((all) => all.map((s) => (s.id === "3" ? { ...s, courses: [] } : s)));
+  undoCourse();
+  assert.deepEqual(read(), [s1, s2, { ...s3, courses: [] }]);
+
+  const undoSemester = removeSemester("1");
+  assert.deepEqual(read().map((s) => s.id), ["2", "3"]);
+  undoSemester();
+  assert.deepEqual(read().map((s) => s.id), ["1", "2", "3"]);
 });

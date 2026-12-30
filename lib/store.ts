@@ -47,6 +47,7 @@ function createStore<T>(
   };
   const set = (next: T | ((current: T) => T)) => {
     value = next instanceof Function ? next(get()) : next;
+    loaded = true;
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch {
@@ -124,6 +125,31 @@ const targetStore = createStore<string>(
 );
 
 export const setSemesters = semesterStore.set;
+
+/** Hapus semester. Mengembalikan fungsi untuk mengurungkannya. */
+export function removeSemester(id: string) {
+  const index = semesterStore.get().findIndex((s) => s.id === id);
+  const removed = semesterStore.get()[index];
+  setSemesters((all) => all.filter((s) => s.id !== id));
+  // Disisipkan ke data terbaru supaya isian setelah penghapusan tidak hilang.
+  return () => setSemesters((all) => all.toSpliced(index, 0, removed));
+}
+
+/** Hapus mata kuliah. Mengembalikan fungsi untuk mengurungkannya. */
+export function removeCourse(semesterId: string, id: string) {
+  const edit = (change: (courses: Course[]) => Course[]) =>
+    setSemesters((all) =>
+      all.map((s) =>
+        s.id === semesterId ? { ...s, courses: change(s.courses) } : s,
+      ),
+    );
+  const courses =
+    semesterStore.get().find((s) => s.id === semesterId)?.courses ?? [];
+  const index = courses.findIndex((c) => c.id === id);
+  edit((all) => all.filter((c) => c.id !== id));
+  return () => edit((all) => all.toSpliced(index, 0, courses[index]));
+}
+
 export const setScale = scaleStore.set;
 export const setTarget = targetStore.set;
 export const useSemesters = () => useStore(semesterStore);
