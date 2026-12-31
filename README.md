@@ -3,6 +3,7 @@
 A GPA calculator for Universitas Diponegoro students. It computes the semester GPA (IPS) and cumulative GPA (IPK) the same way the SIAP transcript does.
 
 - Enter a numeric score or pick a letter grade for each course.
+- Or fill in the SIAP components (participation 25%, project 25%, assignment 10%, quiz 10%, midterm 15%, final 15%) and let the final score be computed.
 - Courses without a grade are left out of the calculation.
 - A retaken course (same name) counts once, with its best grade.
 - Reorder courses, undo a deletion, and download one semester or all of them as a PDF.

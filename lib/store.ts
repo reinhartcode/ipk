@@ -90,7 +90,10 @@ const isCourse = (v: unknown) =>
   typeof v.id === "string" &&
   typeof v.name === "string" &&
   typeof v.sks === "number" &&
-  typeof v.grade === "string";
+  typeof v.grade === "string" &&
+  (v.parts === undefined ||
+    (isObject(v.parts) &&
+      Object.values(v.parts).every((p) => typeof p === "string")));
 
 const isSemester = (v: unknown) =>
   isObject(v) &&

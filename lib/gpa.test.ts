@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  COMPONENTS,
   cumulativeGpa,
   DEFAULT_SCALE as S,
   formatGpa,
@@ -8,7 +9,11 @@ import {
   planTarget,
   resolveGrade,
   semesterGpa,
+  setPart,
   validateScale,
+  weighParts,
+  type Course,
+  type Parts,
   type Semester,
 } from "./gpa.ts";
 import {
@@ -73,6 +78,30 @@ test("resolves letters and score boundaries", () => {
     assert.equal(resolveGrade(input, S)?.letter, want, input);
 });
 
+const parts = (...values: string[]): Parts =>
+  Object.fromEntries(values.map((v, i) => [COMPONENTS[i].key, v]));
+
+test("weighs grade components like SIAP", () => {
+  assert.equal(COMPONENTS.reduce((n, c) => n + c.weight, 0), 100);
+  assert.deepEqual(weighParts(parts("80", "90", "70", "80", "60", "90")), { filled: 100, score: 80 });
+  // 71,225 dan 78,875 dibulatkan ke atas.
+  assert.equal(weighParts(parts("84", "66", "89", "87", "85", "22,5")).score, 71.23);
+  assert.equal(weighParts(parts("84,5", "83", "80.5", "84", "78", "59")).score, 78.88);
+  assert.deepEqual(weighParts(parts("0", "0", "0", "0", "0", "0")), { filled: 100, score: 0 });
+  assert.deepEqual(weighParts(parts("80", "", "90", "120", "x")), { filled: 35, score: 82.86 });
+  assert.deepEqual(weighParts(), { filled: 0, score: null });
+});
+
+test("complete components set the grade, incomplete ones keep a direct grade", () => {
+  const start: Course = { id: "a", name: "A", sks: 2, grade: "B" };
+  const five = { ...start, parts: parts("84", "66", "89", "87", "85") };
+  assert.equal(setPart(start, "quiz", "87").grade, "B");
+  const full = setPart(five, "final", "22,5");
+  assert.equal(full.grade, "71,23");
+  assert.equal(setPart(full, "final", "").grade, "");
+  assert.equal(setPart({ ...full, grade: "A" }, "final", "").grade, "A");
+});
+
 test("moves an item and stops at the edges", () => {
   const items = ["a", "b", "c"];
   assert.deepEqual(moveItem(items, 1, -1), ["b", "a", "c"]);
@@ -120,6 +149,11 @@ test("backup round-trips and rejects damaged files", () => {
   const backup = { semesters: [s1, s3], scale: S };
   const text = serializeBackup(backup);
   assert.deepEqual(parseBackup(text), backup);
+  const withParts = (value: unknown) =>
+    ({ ...backup, semesters: [{ id: "x", courses: [{ ...s1.courses[0], parts: value }] }] }) as typeof backup;
+  const detailed = withParts({ quiz: "80" });
+  assert.deepEqual(parseBackup(serializeBackup(detailed)), detailed);
+  assert.equal(parseBackup(serializeBackup(withParts({ quiz: 80 }))), null);
   for (const bad of [
     "", "null", "[]", "{}", text.slice(0, -5),
     text.replace("ipk-undip", "lain"),

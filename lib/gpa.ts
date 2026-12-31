@@ -1,5 +1,23 @@
 export type Grade = { letter: string; min: number; weight: number };
-export type Course = { id: string; name: string; sks: number; grade: string };
+/** Komponen nilai di SIAP beserta bobotnya dalam persen. */
+export const COMPONENTS = [
+  { key: "participation", label: "Aktivitas partisipatif", weight: 25 },
+  { key: "project", label: "Hasil proyek", weight: 25 },
+  { key: "assignment", label: "Tugas", weight: 10 },
+  { key: "quiz", label: "Quiz", weight: 10 },
+  { key: "midterm", label: "UTS", weight: 15 },
+  { key: "final", label: "UAS", weight: 15 },
+] as const;
+export type Parts = Partial<Record<(typeof COMPONENTS)[number]["key"], string>>;
+
+export type Course = {
+  id: string;
+  name: string;
+  sks: number;
+  grade: string;
+  /** Isian rincian nilai apa adanya. Tidak ada di data lama. */
+  parts?: Parts;
+};
 export type Semester = { id: string; courses: Course[] };
 
 /** Indeks nilai Undip. `min` adalah batas bawah nilai angka (inklusif). */
@@ -17,6 +35,46 @@ export const DEFAULT_SCALE: Grade[] = [
 export function parseNumber(text: string): number {
   const t = text.trim().replace(",", ".");
   return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+
+/** Kosong dianggap valid karena rincian boleh diisi sebagian. */
+export const isValidPart = (text = "") =>
+  !text.trim() || parseNumber(text) <= 100;
+
+/** Rata-rata berbobot dari rincian yang terisi. `filled` 100 berarti nilai akhir. */
+export function weighParts(parts: Parts = {}) {
+  let filled = 0;
+  let sum = 0;
+  for (const { key, weight } of COMPONENTS) {
+    const score = parseNumber(parts[key] ?? "");
+    if (!(score <= 100)) continue;
+    filled += weight;
+    sum += score * weight;
+  }
+  // Dua desimal, setengah ke atas seperti SIAP: 71,225 menjadi 71,23.
+  const score = filled ? Math.round((sum / filled) * 100 + 1e-9) / 100 : null;
+  return { filled, score };
+}
+
+/** Nilai akhir dari rincian yang lengkap, atau null. */
+export function finalScore(parts?: Parts): string | null {
+  const { filled, score } = weighParts(parts);
+  return filled === 100 && score !== null
+    ? String(score).replace(".", ",")
+    : null;
+}
+
+/** Ubah satu rincian. Nilai yang diisi langsung tidak hilang selama rincian belum lengkap. */
+export function setPart(
+  course: Course,
+  key: keyof Parts,
+  value: string,
+): Course {
+  const parts = { ...course.parts, [key]: value };
+  const before = finalScore(course.parts);
+  // Nilai hasil rincian lama tidak berlaku lagi bila rinciannya jadi tidak lengkap.
+  const kept = before !== null && course.grade === before ? "" : course.grade;
+  return { ...course, parts, grade: finalScore(parts) ?? kept };
 }
 
 /** Apakah isian nilai berupa angka, bukan nilai huruf. */

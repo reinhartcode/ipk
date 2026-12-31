@@ -89,7 +89,8 @@ export function Calculator() {
         </div>
         <TargetPlanner semesters={semesters} scale={scale} />
         <p className="max-w-prose text-sm text-muted-foreground">
-          Mata kuliah tanpa nilai belum dihitung. Jika Anda mengulang mata
+          Tekan panah di baris mata kuliah untuk mengisi rincian nilainya, seperti
+          tugas, UTS, dan UAS. Mata kuliah tanpa nilai belum dihitung. Jika Anda mengulang mata
           kuliah, tulis nama yang sama dan IPK memakai nilai terbaiknya. Data
           hanya tersimpan di browser ini, jadi{" "}
           <Link
